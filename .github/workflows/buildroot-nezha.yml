@@ -1,0 +1,52 @@
+name: Build Buildroot for Nezha
+
+on:
+  workflow_dispatch:        # allows manual trigger
+  push:
+    branches:
+      - main                # runs on push to main branch
+
+jobs:
+  build:
+    name: Buildroot Nezha
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential git cpio rsync bc unzip \
+            bison flex wget python3 g++ gcc \
+            file tar xz-utils
+
+      - name: Prepare Buildroot
+        run: |
+          # If your repo doesn’t contain Buildroot, clone it
+          if [ ! -d "buildroot" ]; then
+            git clone https://github.com/buildroot/buildroot.git
+          fi
+          cd buildroot
+          # optional: checkout specific stable version
+          git checkout 2025.05.2
+
+      - name: Configure for Nezha
+        working-directory: buildroot
+        run: |
+          make nezha_defconfig
+          # Optional: apply custom patches or overlays
+          # cp ../board/nezha/custom_rootfs_overlay/* output/target/ -r || true
+
+      - name: Build Buildroot
+        working-directory: buildroot
+        run: |
+          make -j$(nproc)
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildroot-nezha-images
+          path: buildroot/output/images/
